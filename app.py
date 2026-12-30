@@ -47,6 +47,7 @@ def create_lead(
             "SELECT id, email FROM leads "
             "WHERE email = %s OR (phone <> '' AND phone = %s)",
             (email, phone)).fetchone()
+        result = None
         if lead:
             matched = "email" if lead["email"] == email else "phone"
             step = "duplicate merge"
@@ -67,7 +68,7 @@ def create_lead(
                  result["service"], result["score"], result["reasons"])).fetchone()
         duration = (time.perf_counter() - started) * 1000
         log_step(conn, lead["id"], step, message, output, duration)
-                if step == "qualification" and result["category"] == "buyer":
+        if result and result["category"] == "buyer":
             create_draft(conn, lead["id"], name, result["service"])
     return RedirectResponse(f"/leads/{lead['id']}", status_code=303)
 
