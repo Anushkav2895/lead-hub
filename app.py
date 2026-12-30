@@ -101,3 +101,55 @@ def show_lead(lead_id: int) -> str:
                 f"<p>{lead['category']} | {lead['service']} | "
                 f"score {lead['score']}<p>{escape(lead['reasons'])}"
                 f"<h2>Run log</h2><ol>{log}</ol>")
+
+
+
+STATUSES = ("new", "contacted", "qualified", "proposal", "won", "lost")
+CATEGORIES = ("buyer", "spam", "job seeker")
+
+
+@app.get("/board", response_class=HTMLResponse)
+def board(category: str = "buyer") -> str:
+    """Show leads of one category in pipeline columns."""
+    with connect() as conn:
+        leads = conn.execute(
+            "SELECT * FROM leads WHERE category = %s ORDER BY score DESC",
+            (category,)).fetchall()
+    filters = " | ".join(
+        f"<a href='/board?category={c}'>{c}</a>" for c in CATEGORIES)
+    columns = ""
+    for status in STATUSES:
+        cards = ""
+        for lead in (x for x in leads if x["status"] == status):
+            options = "".join(
+                f"<option {'selected' if s == status else ''}>{s}</option>"
+                for s in STATUSES)
+            cards += (
+                f"<p><a href='/leads/{lead['id']}'>{escape(lead['name'])}</a> "
+                f"({lead['score']})<form method='post' "
+                f"action='/leads/{lead['id']}/status'>"
+                f"<select name='status'>{options}</select> "
+                f"<button>Move</button></form>")
+        columns += (f"<div style='min-width:170px'><h3>{status.title()}</h3>"
+                    f"{cards or '<p>No leads.'}</div>")
+    return page("Pipeline board", f"<p>{filters}<div style='display:flex;"
+                f"gap:16px;overflow-x:auto'>{columns}</div>")
+
+
+@app.post("/leads/{lead_id}/status")
+def move_lead(lead_id: int, status: str = Form(...)) -> RedirectResponse:
+    """Move a lead to another pipeline stage and log the change."""
+    if status not in STATUSES:
+        raise HTTPException(422, "Unknown status.")
+    with connect() as conn:
+        updated = conn.execute(
+            "UPDATE leads SET status = %s WHERE id = %s RETURNING id",
+            (status, lead_id)).fetchone()
+        if not updated:
+            raise HTTPException(404, "Lead not found.")
+        conn.execute(
+            "INSERT INTO steps (lead_id, name, input, output, duration_ms) "
+            "VALUES (%s, 'status change', %s, 'Saved.', 0)",
+            (lead_id, status))
+    return RedirectResponse("/board", status_code=303)
+
