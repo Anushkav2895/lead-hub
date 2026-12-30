@@ -13,6 +13,10 @@ SCHEMA = (
         id SERIAL PRIMARY KEY, lead_id INT NOT NULL REFERENCES leads(id),
         name TEXT NOT NULL, input TEXT NOT NULL, output TEXT NOT NULL,
         duration_ms REAL NOT NULL, created_at TIMESTAMPTZ DEFAULT now())""",
+    """CREATE TABLE IF NOT EXISTS drafts (
+        id SERIAL PRIMARY KEY, lead_id INT NOT NULL REFERENCES leads(id),
+        body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
+        follow_up_on DATE)""",
 )
 
 
