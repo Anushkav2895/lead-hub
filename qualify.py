@@ -1,7 +1,7 @@
 import re
 
 SPAM = r"\b(casino|lottery|crypto|backlinks|click here|guest post)\b"
-JOB = r"\b(resume|cv|internship|intern|vacancy|fresher|job|are you hiring)\b"
+JOB = r"\b(resumes?|cv|internships?|interns?|vacanc(y|ies)|freshers?|jobs?|are you hiring)\b"
 SERVICES = {
     "Automation": r"\b(automate|automation|workflow)\b",
     "AI": r"\b(ai|chatbot|machine learning)\b",
