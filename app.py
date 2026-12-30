@@ -67,6 +67,8 @@ def create_lead(
                  result["service"], result["score"], result["reasons"])).fetchone()
         duration = (time.perf_counter() - started) * 1000
         log_step(conn, lead["id"], step, message, output, duration)
+                if step == "qualification" and result["category"] == "buyer":
+            create_draft(conn, lead["id"], name, result["service"])
     return RedirectResponse(f"/leads/{lead['id']}", status_code=303)
 
 
