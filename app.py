@@ -153,3 +153,5 @@ def move_lead(lead_id: int, status: str = Form(...)) -> RedirectResponse:
             (lead_id, status))
     return RedirectResponse("/board", status_code=303)
 
+
+
