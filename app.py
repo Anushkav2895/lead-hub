@@ -6,30 +6,15 @@ from fastapi import FastAPI, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from db import connect
+from drafts import create_draft, router
+from layout import log_step, page
 from qualify import qualify
 
 app = FastAPI(title="Lead Hub")
+app.include_router(router)
 
 STATUSES = ("new", "contacted", "qualified", "proposal", "won", "lost")
 CATEGORIES = ("buyer", "spam", "job seeker")
-
-
-def page(title: str, body: str) -> str:
-    """Wrap page content in the shared layout."""
-    return (f"<!doctype html><meta name='viewport' content='width=device-width'>"
-            f"<title>{title}</title><body style='font-family:sans-serif;"
-            f"max-width:900px;margin:auto;padding:16px'>"
-            f"<a href='/'>New lead</a> | <a href='/leads'>All leads</a> | "
-            f"<a href='/board'>Board</a><h1>{title}</h1>{body}")
-
-
-def log_step(conn, lead_id: int, name: str, text: str, output: str,
-             duration: float = 0) -> None:
-    """Add one entry to a lead's run log."""
-    conn.execute(
-        "INSERT INTO steps (lead_id, name, input, output, duration_ms) "
-        "VALUES (%s, %s, %s, %s, %s)",
-        (lead_id, name, text, output, duration))
 
 
 @app.get("/", response_class=HTMLResponse)
