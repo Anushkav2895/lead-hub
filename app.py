@@ -47,10 +47,12 @@ def create_lead(
     started = time.perf_counter()
     with connect() as conn:
         lead = conn.execute(
-            "SELECT id FROM leads WHERE email = %s OR (phone <> '' AND phone = %s)",
+            "SELECT id, email FROM leads WHERE email = %s OR (phone <> '' AND phone = %s)",
             (email, phone)).fetchone()
         if lead:
-            step, output = "duplicate merge", "Added message to existing lead."
+                        matched = "email" if lead["email"] == email else "phone"
+            step = "duplicate merge"
+            output = f"Same {matched} ({email}, {phone}). Added message to existing lead."
             conn.execute("UPDATE leads SET message = message || %s WHERE id = %s",
                          ("\n---\n" + message, lead["id"]))
         else:
