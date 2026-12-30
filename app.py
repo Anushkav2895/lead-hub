@@ -10,14 +10,26 @@ from qualify import qualify
 
 app = FastAPI(title="Lead Hub")
 
+STATUSES = ("new", "contacted", "qualified", "proposal", "won", "lost")
+CATEGORIES = ("buyer", "spam", "job seeker")
+
 
 def page(title: str, body: str) -> str:
     """Wrap page content in the shared layout."""
     return (f"<!doctype html><meta name='viewport' content='width=device-width'>"
             f"<title>{title}</title><body style='font-family:sans-serif;"
-            f"max-width:640px;margin:auto;padding:16px'>"
-            f"<a href='/'>New lead</a> | <a href='/leads'>All leads</a>"
-            f"<h1>{title}</h1>{body}")
+            f"max-width:900px;margin:auto;padding:16px'>"
+            f"<a href='/'>New lead</a> | <a href='/leads'>All leads</a> | "
+            f"<a href='/board'>Board</a><h1>{title}</h1>{body}")
+
+
+def log_step(conn, lead_id: int, name: str, text: str, output: str,
+             duration: float = 0) -> None:
+    """Add one entry to a lead's run log."""
+    conn.execute(
+        "INSERT INTO steps (lead_id, name, input, output, duration_ms) "
+        "VALUES (%s, %s, %s, %s, %s)",
+        (lead_id, name, text, output, duration))
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -47,12 +59,14 @@ def create_lead(
     started = time.perf_counter()
     with connect() as conn:
         lead = conn.execute(
-            "SELECT id, email FROM leads WHERE email = %s OR (phone <> '' AND phone = %s)",
+            "SELECT id, email FROM leads "
+            "WHERE email = %s OR (phone <> '' AND phone = %s)",
             (email, phone)).fetchone()
         if lead:
-                        matched = "email" if lead["email"] == email else "phone"
+            matched = "email" if lead["email"] == email else "phone"
             step = "duplicate merge"
-            output = f"Same {matched} ({email}, {phone}). Added message to existing lead."
+            output = (f"Same {matched} ({email}, {phone}). "
+                      "Added message to existing lead.")
             conn.execute("UPDATE leads SET message = message || %s WHERE id = %s",
                          ("\n---\n" + message, lead["id"]))
         else:
@@ -67,10 +81,7 @@ def create_lead(
                 (name, email, phone, company, message, result["category"],
                  result["service"], result["score"], result["reasons"])).fetchone()
         duration = (time.perf_counter() - started) * 1000
-        conn.execute(
-            "INSERT INTO steps (lead_id, name, input, output, duration_ms) "
-            "VALUES (%s,%s,%s,%s,%s)",
-            (lead["id"], step, message, output, duration))
+        log_step(conn, lead["id"], step, message, output, duration)
     return RedirectResponse(f"/leads/{lead['id']}", status_code=303)
 
 
@@ -103,11 +114,6 @@ def show_lead(lead_id: int) -> str:
                 f"<p>{lead['category']} | {lead['service']} | "
                 f"score {lead['score']}<p>{escape(lead['reasons'])}"
                 f"<h2>Run log</h2><ol>{log}</ol>")
-
-
-
-STATUSES = ("new", "contacted", "qualified", "proposal", "won", "lost")
-CATEGORIES = ("buyer", "spam", "job seeker")
 
 
 @app.get("/board", response_class=HTMLResponse)
@@ -149,11 +155,5 @@ def move_lead(lead_id: int, status: str = Form(...)) -> RedirectResponse:
             (status, lead_id)).fetchone()
         if not updated:
             raise HTTPException(404, "Lead not found.")
-        conn.execute(
-            "INSERT INTO steps (lead_id, name, input, output, duration_ms) "
-            "VALUES (%s, 'status change', %s, 'Saved.', 0)",
-            (lead_id, status))
+        log_step(conn, lead_id, "status change", status, "Saved.")
     return RedirectResponse("/board", status_code=303)
-
-
-
